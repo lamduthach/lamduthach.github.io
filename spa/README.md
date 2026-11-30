@@ -82,7 +82,7 @@ The plain JavaScript sites share `assets/feed.js` (loaded from `/spa/assets/feed
 
 ## GTM setup
 
-The Mieruca tags are loaded **only through GTM**, the same way a client using GTM loads them. Both sites use container `GTM-P8BL6SNQ`, the same container as the other pages of lamduthach.github.io. The Mieruca tags fire only on the `screen_change` event, which only these two sites push, so the other pages are not affected.
+GTM is temporarily disabled. All four sites currently load the Mieruca tags directly with `{% include mieruca-heatmap-dev-tag.html %}` and `{% include mieruca-optimize-dev.html %}` (same as `shop/`); the Next.js site gets them from `_spa-next-src/build.sh`. The steps below apply when GTM is turned back on, where the tags are loaded **only through GTM**, the same way a client using GTM loads them. Remove the includes then. Both sites use container `GTM-P8BL6SNQ`, the same container as the other pages of lamduthach.github.io. The Mieruca tags fire only on the `screen_change` event, which only these two sites push, so the other pages are not affected.
 
 1. To change the container ID:
    - this site: `index.html`, in the `<head>` snippet and the `<noscript>` block, then run `bash spa/sync-routes.sh`;

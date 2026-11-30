@@ -57,7 +57,7 @@ Pushed on the first load (`initial`), on a tab change and on a wizard step chang
 
 ## GTM
 
-Container `GTM-P8BL6SNQ`, the same as the other SPA test sites. The Mieruca tags (Optimize dev, Heatmap dev) are loaded only through GTM; see `../spa/README.md` "GTM setup". To change the container ID, edit it in the `<head>` snippet and the `<noscript>` block of `index.html`.
+Container `GTM-P8BL6SNQ`, the same as the other SPA test sites. GTM is temporarily disabled: the Mieruca tags (Optimize dev, Heatmap dev) are loaded with Jekyll includes in `index.html`; see `../spa/README.md` "GTM setup". To change the container ID, edit it in the `<head>` snippet and the `<noscript>` block of `index.html`.
 
 Because the URL is the same on every screen, a trigger based on page URL or history change will not fire here; use the `screen_change` custom event.
 

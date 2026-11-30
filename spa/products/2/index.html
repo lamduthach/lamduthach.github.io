@@ -1,3 +1,5 @@
+---
+---
 <!doctype html>
 <html lang="en">
 <head>
@@ -22,8 +24,9 @@
   })(window,document,'script','dataLayer','GTM-P8BL6SNQ');</script> -->
   <!-- End Google Tag Manager -->
 
-  <!-- Mieruca tags (Optimize dev, Heatmap dev) are loaded only through GTM,
-       the same way the client loads them. See README.md "GTM setup". -->
+  {% include mieruca-heatmap-dev-tag.html %}
+
+  {% include mieruca-optimize-dev.html %}
 
   <link rel="stylesheet" href="/spa/assets/style.css">
   <script src="/spa/assets/feed.js" defer></script>

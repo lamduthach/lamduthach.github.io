@@ -2,7 +2,7 @@ import { Html, Head, Main, NextScript } from 'next/document';
 
 // GTM container shared with the rest of lamduthach.github.io. To change it,
 // edit GTM_ID and run build.sh. The Mieruca tags (Optimize dev, Heatmap dev)
-// are loaded only through GTM, the same way the client loads them.
+// are included at build time by build.sh (Jekyll include), not through GTM.
 const GTM_ID = 'GTM-P8BL6SNQ';
 
 const gtmSnippet =
