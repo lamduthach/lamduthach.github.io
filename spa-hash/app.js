@@ -102,8 +102,13 @@
     return params().get('debug') === '1';
   }
 
+  // ?delay=<ms>, or localStorage "spaDelay" (ms) when the URL must stay clean
+  // (the A/B campaign regex of this site does not allow a query string).
   function delayMs() {
     var n = parseInt(params().get('delay'), 10);
+    if (isNaN(n)) {
+      try { n = parseInt(localStorage.getItem('spaDelay'), 10); } catch (e) { n = NaN; }
+    }
     return isNaN(n) || n < 0 ? 0 : n;
   }
 
