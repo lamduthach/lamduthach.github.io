@@ -1,3 +1,5 @@
+---
+---
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,44 +19,22 @@
   pre { background: #f6f8fa; padding: 8px; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 320px; }
   .warn { background: #fff8c5; padding: 6px 8px; }
 </style>
-</head>
-<body>
-<h1>WS inspect</h1>
-<p class="warn">Static test page: no tag is loaded unless you press "Load dev tag". The default host is the dev endpoint. No IP address is read. This page shows what the browser sends; the path the server receives is only in the server log.</p>
-
-<h2>1. Device and page</h2>
-<table id="device"></table>
-
-<h2>2. Open a WebSocket</h2>
-<label>Host and path (no scheme)<input type="text" id="hostPath" value="dev.ntjp.mieru-ca.com/hm"></label>
-<label>sId (dummy, so it does not mix with real sites)<input type="text" id="sid" value="0"></label>
-<div>
-  <button data-scheme="wss">wss://</button>
-  <button data-scheme="ws">ws://</button>
-  <button id="auto">As the tag does (ws/wss by page protocol)</button>
-  <button id="rawBtn">Raw string below</button>
-</div>
-<label>Raw string passed to <code>new WebSocket()</code><input type="text" id="raw" value=""></label>
-<div>
-  <button id="loadTag">Load dev tag (js/mieruca-hm.js, uses the sId above)</button>
-  <button id="copy">Copy report</button>
-  <button id="clear">Clear log</button>
-</div>
-
-<h2>3. Log</h2>
-<pre id="log"></pre>
-
 <script>
 (function () {
-  var logEl = document.getElementById('log');
   var lines = [];
+  var logEl = null;
   function log(msg) {
-    var line = new Date().toISOString() + '  ' + msg;
-    lines.push(line);
-    logEl.textContent = lines.join('\n');
+    lines.push(new Date().toISOString() + '  ' + msg);
+    if (logEl) logEl.textContent = lines.join('\n');
   }
+  window.__wsInspect = {
+    log: log,
+    lines: function () { return lines; },
+    clear: function () { lines.length = 0; if (logEl) logEl.textContent = ''; },
+    attach: function (el) { logEl = el; el.textContent = lines.join('\n'); }
+  };
 
-  // Log every WebSocket constructed on this page (also by the tag): the raw
+  // Installed before the tag: log every WebSocket constructed on this page (also by the tag): the raw
   // argument first, then ws.url, which is the browser-normalised form.
   var Native = window.WebSocket;
   if (Native) {
@@ -70,6 +50,40 @@
     ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { Wrapped[k] = Native[k]; });
     window.WebSocket = Wrapped;
   }
+})();
+</script>
+{% include mieruca-heatmap-dev-tag.html %}
+</head>
+<body>
+<h1>WS inspect</h1>
+<p class="warn">Test page: the Mieruca dev tag (site 596826084, dev endpoint) runs here, so its own connection appears in the log. The buttons use the dev endpoint too. No IP address is read. This page shows what the browser sends; the path the server receives is only in the server log.</p>
+
+<h2>1. Device and page</h2>
+<table id="device"></table>
+
+<h2>2. Open a WebSocket</h2>
+<label>Host and path (no scheme)<input type="text" id="hostPath" value="dev.ntjp.mieru-ca.com/hm"></label>
+<label>sId for the buttons below (dummy, so it does not mix with real sites)<input type="text" id="sid" value="0"></label>
+<div>
+  <button data-scheme="wss">wss://</button>
+  <button data-scheme="ws">ws://</button>
+  <button id="auto">As the tag does (ws/wss by page protocol)</button>
+  <button id="rawBtn">Raw string below</button>
+</div>
+<label>Raw string passed to <code>new WebSocket()</code><input type="text" id="raw" value=""></label>
+<div>
+  <button id="copy">Copy report</button>
+  <button id="clear">Clear log</button>
+</div>
+
+<h2>3. Log</h2>
+<pre id="log"></pre>
+
+<script>
+(function () {
+  var logEl = document.getElementById('log');
+  var log = window.__wsInspect.log;
+  window.__wsInspect.attach(logEl);
 
   function guessApp(ua) {
     var hints = [];
@@ -148,19 +162,10 @@
     open(document.getElementById('raw').value);
   });
 
-  document.getElementById('loadTag').addEventListener('click', function () {
-    window.__fid = [[document.getElementById('sid').value.trim()]];
-    var s = document.createElement('script');
-    s.src = '/js/mieruca-hm.js';
-    s.onload = function () { log('dev tag script loaded (sId ' + window.__fid[0][0] + ')'); };
-    s.onerror = function () { log('dev tag script failed to load'); };
-    document.head.appendChild(s);
-  });
-
-  document.getElementById('clear').addEventListener('click', function () { lines = []; logEl.textContent = ''; });
+  document.getElementById('clear').addEventListener('click', function () { window.__wsInspect.clear(); });
 
   document.getElementById('copy').addEventListener('click', function () {
-    var text = deviceRows().map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') + '\n\n' + lines.join('\n');
+    var text = deviceRows().map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') + '\n\n' + window.__wsInspect.lines().join('\n');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { log('report copied'); }, function () { log('copy failed; select the text manually'); });
     } else {
