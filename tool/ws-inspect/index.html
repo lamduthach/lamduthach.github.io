@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WS inspect</title>
+<style>
+  body { margin: 0; padding: 12px; font: 14px/1.4 system-ui, sans-serif; color: #1f2328; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 15px; margin: 18px 0 6px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #d1d9e0; padding: 4px 6px; text-align: left; vertical-align: top; word-break: break-all; }
+  th { width: 34%; background: #f6f8fa; font-weight: 600; }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 6px; font: 13px monospace; }
+  button { padding: 8px 10px; margin: 4px 4px 0 0; font-size: 14px; }
+  pre { background: #f6f8fa; padding: 8px; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 320px; }
+  .warn { background: #fff8c5; padding: 6px 8px; }
+</style>
+</head>
+<body>
+<h1>WS inspect</h1>
+<p class="warn">Static test page: no tag is loaded unless you press "Load dev tag". The default host is the dev endpoint. No IP address is read. This page shows what the browser sends; the path the server receives is only in the server log.</p>
+
+<h2>1. Device and page</h2>
+<table id="device"></table>
+
+<h2>2. Open a WebSocket</h2>
+<label>Host and path (no scheme)<input type="text" id="hostPath" value="dev.ntjp.mieru-ca.com/hm"></label>
+<label>sId (dummy, so it does not mix with real sites)<input type="text" id="sid" value="0"></label>
+<div>
+  <button data-scheme="wss">wss://</button>
+  <button data-scheme="ws">ws://</button>
+  <button id="auto">As the tag does (ws/wss by page protocol)</button>
+  <button id="rawBtn">Raw string below</button>
+</div>
+<label>Raw string passed to <code>new WebSocket()</code><input type="text" id="raw" value=""></label>
+<div>
+  <button id="loadTag">Load dev tag (js/mieruca-hm.js, uses the sId above)</button>
+  <button id="copy">Copy report</button>
+  <button id="clear">Clear log</button>
+</div>
+
+<h2>3. Log</h2>
+<pre id="log"></pre>
+
+<script>
+(function () {
+  var logEl = document.getElementById('log');
+  var lines = [];
+  function log(msg) {
+    var line = new Date().toISOString() + '  ' + msg;
+    lines.push(line);
+    logEl.textContent = lines.join('\n');
+  }
+
+  // Log every WebSocket constructed on this page (also by the tag): the raw
+  // argument first, then ws.url, which is the browser-normalised form.
+  var Native = window.WebSocket;
+  if (Native) {
+    var Wrapped = function (url, protocols) {
+      var ws = protocols === undefined ? new Native(url) : new Native(url, protocols);
+      log('new WebSocket(' + JSON.stringify(String(url)) + ')  ->  ws.url=' + ws.url);
+      ws.addEventListener('open', function () { log('open   ' + ws.url + '  protocol=' + JSON.stringify(ws.protocol)); });
+      ws.addEventListener('error', function () { log('error  ' + ws.url + '  readyState=' + ws.readyState); });
+      ws.addEventListener('close', function (e) { log('close  ' + ws.url + '  code=' + e.code + ' clean=' + e.wasClean + ' reason=' + JSON.stringify(e.reason)); });
+      return ws;
+    };
+    Wrapped.prototype = Native.prototype;
+    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { Wrapped[k] = Native[k]; });
+    window.WebSocket = Wrapped;
+  }
+
+  function guessApp(ua) {
+    var hints = [];
+    if (/YJApp/i.test(ua)) hints.push('Yahoo! JAPAN app');
+    if (/\bGSA\//.test(ua)) hints.push('Google app');
+    if (/CriOS/.test(ua)) hints.push('Chrome iOS');
+    if (/FBAN|FBAV/.test(ua)) hints.push('Facebook app');
+    if (/\bLine\//i.test(ua)) hints.push('LINE app');
+    if (/Instagram/i.test(ua)) hints.push('Instagram app');
+    if (/; wv\)/.test(ua)) hints.push('Android WebView');
+    if (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua)) hints.push('iOS WebView (no Safari token)');
+    return hints.length ? hints.join(', ') : 'none detected';
+  }
+
+  function deviceRows() {
+    var ua = navigator.userAgent;
+    var c = navigator.connection || {};
+    var uad = navigator.userAgentData;
+    var rows = [
+      ['userAgent', ua],
+      ['App / WebView guess', guessApp(ua)],
+      ['userAgentData', uad ? JSON.stringify({ mobile: uad.mobile, platform: uad.platform, brands: uad.brands }) : 'not available'],
+      ['platform', navigator.platform],
+      ['language(s)', navigator.languages ? navigator.languages.join(', ') : navigator.language],
+      ['screen (w x h)', screen.width + ' x ' + screen.height],
+      ['viewport (w x h)', window.innerWidth + ' x ' + window.innerHeight],
+      ['devicePixelRatio', window.devicePixelRatio],
+      ['touch points', navigator.maxTouchPoints],
+      ['online', navigator.onLine],
+      ['connection', c.effectiveType ? c.effectiveType + ', downlink ' + c.downlink + ' Mbps, rtt ' + c.rtt + ' ms' : 'not available'],
+      ['"WebSocket" in window', 'WebSocket' in window],
+      ['location.href', location.href],
+      ['location.protocol', location.protocol],
+      ['document.baseURI', document.baseURI],
+      ['document.referrer', document.referrer || '(empty)'],
+      ['top window', window.top === window ? 'this page' : 'inside a frame'],
+      ['timezone', Intl.DateTimeFormat().resolvedOptions().timeZone]
+    ];
+    return rows;
+  }
+
+  var table = document.getElementById('device');
+  deviceRows().forEach(function (r) {
+    var tr = document.createElement('tr');
+    var th = document.createElement('th');
+    var td = document.createElement('td');
+    th.textContent = r[0];
+    td.textContent = String(r[1]);
+    tr.appendChild(th);
+    tr.appendChild(td);
+    table.appendChild(tr);
+  });
+
+  function build(scheme) {
+    var hp = document.getElementById('hostPath').value.trim().replace(/^[a-z]+:\/\//i, '');
+    var sid = document.getElementById('sid').value.trim();
+    return scheme + '://' + hp + '?sId=' + encodeURIComponent(sid);
+  }
+
+  function open(url) {
+    try {
+      var ws = new window.WebSocket(url);
+      setTimeout(function () { try { ws.close(); } catch (e) {} }, 5000);
+    } catch (e) {
+      log('constructor threw: ' + e.name + ': ' + e.message + '  (string was ' + JSON.stringify(url) + ')');
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-scheme]'), function (b) {
+    b.addEventListener('click', function () { open(build(b.getAttribute('data-scheme'))); });
+  });
+  document.getElementById('auto').addEventListener('click', function () {
+    open(build(location.protocol === 'https:' ? 'wss' : 'ws'));
+  });
+  document.getElementById('rawBtn').addEventListener('click', function () {
+    open(document.getElementById('raw').value);
+  });
+
+  document.getElementById('loadTag').addEventListener('click', function () {
+    window.__fid = [[document.getElementById('sid').value.trim()]];
+    var s = document.createElement('script');
+    s.src = '/js/mieruca-hm.js';
+    s.onload = function () { log('dev tag script loaded (sId ' + window.__fid[0][0] + ')'); };
+    s.onerror = function () { log('dev tag script failed to load'); };
+    document.head.appendChild(s);
+  });
+
+  document.getElementById('clear').addEventListener('click', function () { lines = []; logEl.textContent = ''; });
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var text = deviceRows().map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') + '\n\n' + lines.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { log('report copied'); }, function () { log('copy failed; select the text manually'); });
+    } else {
+      log('clipboard not available; select the text manually');
+    }
+  });
+
+  log('page ready; WebSocket wrapper ' + (Native ? 'installed' : 'NOT installed (no WebSocket)'));
+})();
+</script>
+</body>
+</html>
